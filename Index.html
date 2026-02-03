@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculateur Moyenne S4 - LMD Algérie</title>
+    <style>
+        :root {
+            --primary: #1a5276;
+            --secondary: #546e7a;
+            --accent: #27ae60;
+            --danger: #c0392b;
+            --bg: #f4f7f6;
+        }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: var(--primary); margin-bottom: 5px; font-size: 1.8em; }
+        .sub-title { text-align: center; color: #7f8c8d; margin-bottom: 25px; font-size: 0.9em; }
+        
+        .table-container { overflow-x: auto; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        th { background: var(--primary); color: white; padding: 12px; text-align: left; font-size: 0.85em; }
+        td { padding: 12px; border-bottom: 1px solid #eee; }
+        
+        input { width: 90%; padding: 8px; border: 1px solid #ccc; border-radius: 6px; text-align: center; font-size: 1em; }
+        input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 5px rgba(39, 174, 96, 0.2); }
+        input:disabled { background: #f9f9f9; cursor: not-allowed; border: 1px dashed #ddd; }
+        
+        .btn-calc { display: block; width: 100%; padding: 18px; background: var(--accent); color: white; border: none; border-radius: 8px; font-size: 1.2em; font-weight: bold; cursor: pointer; transition: 0.3s; margin-top: 10px; }
+        .btn-calc:hover { background: #1e8449; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        
+        .result-card { margin-top: 30px; padding: 25px; border-radius: 12px; display: none; text-align: center; animation: slideUp 0.4s ease-out; }
+        .pass { background: #e8f5e9; color: #2e7d32; border: 2px solid #a5d6a7; }
+        .fail { background: #ffebee; color: #c62828; border: 2px solid #ef9a9a; }
+        
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .info-tag { font-size: 0.75em; padding: 2px 6px; border-radius: 4px; background: #eee; color: #666; margin-left: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Calculateur de Moyenne S4</h1>
+    <div class="sub-title">Système LMD - Formule : Coef ≥ 2 (Examen 60% / TD 40%) | Coef 1 (Examen 100%)</div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Module</th>
+                    <th style="width: 80px;">Coef</th>
+                    <th style="width: 120px;">Examen</th>
+                    <th style="width: 120px;">Note TD</th>
+                    <th style="width: 120px;">Moyenne</th>
+                </tr>
+            </thead>
+            <tbody id="module-body"></tbody>
+        </table>
+    </div>
+
+    <button class="btn-calc" onclick="calculer()">Calculer le Résultat Final</button>
+
+    <div id="result-box" class="result-card">
+        <div id="total-details" style="font-size: 0.9em; opacity: 0.8; margin-bottom: 10px;"></div>
+        <div id="final-moy" style="font-size: 2.5em; font-weight: 900;"></div>
+        <div id="status-text" style="margin-top: 10px; font-size: 1.2em; text-transform: uppercase; letter-spacing: 1px;"></div>
+    </div>
+</div>
+
+<script>
+    const modules = [
+        { name: "Gestion Industrielle", coef: 3, hasTD: true },
+        { name: "Logique Combinatoire", coef: 2, hasTD: true },
+        { name: "Méthodes Numériques", coef: 2, hasTD: true },
+        { name: "Recherche Opérationnelle", coef: 2, hasTD: true },
+        { name: "Droit de l'Entreprise", coef: 1, hasTD: false },
+        { name: "Technique d'Expression", coef: 1, hasTD: false },
+        { name: "Économie de l'Entreprise", coef: 1, hasTD: false },
+        { name: "TP Recherche Opérationnelle", coef: 1, hasTD: false },
+        { name: "TP Méthode Numérique", coef: 1, hasTD: false },
+        { name: "TP Logique Combinatoire", coef: 1, hasTD: false }
+    ];
+
+    const tbody = document.getElementById('module-body');
+
+    modules.forEach((m, i) => {
+        const savedExam = localStorage.getItem(`exam-${i}`) || "";
+        const savedTD = localStorage.getItem(`td-${i}`) || "";
+        
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>
+                <strong>${m.name}</strong>
+                ${!m.hasTD ? '<span class="info-tag">Examen Seul</span>' : ''}
+            </td>
+            <td><input type="number" value="${m.coef}" readonly style="background:none; border:none; font-weight:bold;"></td>
+            <td><input type="number" step="0.01" value="${savedExam}" class="in-exam" placeholder="0.00" oninput="save(${i})"></td>
+            <td><input type="number" step="0.01" value="${savedTD}" class="in-td" placeholder="-" ${!m.hasTD ? 'disabled' : ''} oninput="save(${i})"></td>
+            <td id="row-moy-${i}" style="font-weight: bold; color: var(--primary);">-</td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    function save(id) {
+        const ex = document.querySelectorAll('.in-exam')[id].value;
+        const td = document.querySelectorAll('.in-td')[id].value;
+        localStorage.setItem(`exam-${id}`, ex);
+        localStorage.setItem(`td-${id}`, td);
+    }
+
+    function calculer() {
+        let totalPoints = 0;
+        let totalCoefs = 0;
+
+        modules.forEach((m, i) => {
+            const nExam = parseFloat(document.querySelectorAll('.in-exam')[i].value) || 0;
+            const nTD = parseFloat(document.querySelectorAll('.in-td')[i].value) || 0;
+            
+            let moy = (m.coef >= 2) ? (nExam * 0.6 + nTD * 0.4) : nExam;
+            
+            document.getElementById(`row-moy-${i}`).innerText = moy.toFixed(2);
+            totalPoints += (moy * m.coef);
+            totalCoefs += m.coef;
+        });
+
+        const finale = totalPoints / totalCoefs;
+        const resBox = document.getElementById('result-box');
+        resBox.style.display = 'block';
+        resBox.className = 'result-card ' + (finale >= 10 ? 'pass' : 'fail');
+        
+        document.getElementById('total-details').innerText = `Somme : ${totalPoints.toFixed(2)} pts | Coef total : ${totalCoefs}`;
+        document.getElementById('final-moy').innerText = finale.toFixed(2) + " / 20";
+        document.getElementById('status-text').innerText = finale >= 10 ? "Admis(e) au Semestre ! 🎉" : "Ajourné(e) (Rattrapage) ⚠️";
+        
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+</script>
+
+</body>
+</html>
